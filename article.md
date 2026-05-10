@@ -1,7 +1,6 @@
 I’ll load that draft from your export folder, then rewrite it into a polished, self-contained Medium article (clear structure, smooth flow, no export cruft). I’ll keep your technical content but tighten language and transitions.
 
-First I need to read the markdown file you referenced.
-Here’s a cleaned-up, standalone Medium-ready version of your article.
+First I need to read the markdown file you referenced. Here’s a cleaned-up, standalone Medium-ready version of your article.
 
 You can paste this directly into Medium’s editor.
 
@@ -256,12 +255,9 @@ Once you know how to call APIs and shape the responses into Pandas `DataFrame`s,
 
 If you’d like to go deeper into Python for finance and data acquisition:
 
-- *Python for Finance* by Yves Hilpisch  
-  ([GitHub repo](https://github.com/yhilpisch/py4fi2nd))
-- *Mastering Python for Finance* by James Ma Weiming  
-  ([GitHub repo](https://github.com/PacktPublishing/Mastering-Python-for-Finance-Second-Edition))
-- *Python Finance Cookbook* by Eryk Lewinson  
-  ([GitHub repo](https://github.com/erykml/Python-for-Finance-Cookbook))
+- *Python for Finance* by Yves Hilpisch ([GitHub repo](https://github.com/yhilpisch/py4fi2nd))
+- *Mastering Python for Finance* by James Ma Weiming ([GitHub repo](https://github.com/PacktPublishing/Mastering-Python-for-Finance-Second-Edition))
+- *Python Finance Cookbook* by Eryk Lewinson ([GitHub repo](https://github.com/erykml/Python-for-Finance-Cookbook))
 - [Requests library documentation](https://requests.readthedocs.io/en/master/)
 
 ---
