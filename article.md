@@ -10,15 +10,13 @@ You can paste this directly into Medium’s editor.
 
 Where does our data come from? For analysts and data scientists, the answer is often: *from the web.*
 
-Sometimes we scrape it — like the famous Airbnb dataset created by pulling listings from the site. Other times, we use **APIs (application programming interfaces)** that deliver structured, real-time data straight from the source. APIs are cleaner, more reliable, and don't require you to maintain your own massive copy of the data.
+Sometimes we scrape it — like the famous Airbnb dataset created by pulling listings from the site. Other times, we use APIs (application programming interfaces) that deliver structured, real-time data straight from the source. APIs are cleaner, more reliable, and don't require you to maintain your own massive copy of the data.
 
 In this tutorial, you’ll learn how to:
 
-- **Pull financial and non-financial stock data from an API**
-- **Build a time series dataset** for the Royal Dutch Shell-A (`RDS-A`) ticker
-- **Apply Bollinger Bands**, a classic algorithmic trading strategy
-- **Test the strategy’s returns**
-- Work through **hands-on exercises** to sharpen your skills
+- Pull financial and non-financial stock data from an API- Build a time series dataset for the Royal Dutch Shell-A (`RDS-A`) ticker
+- Apply Bollinger Bands, a classic algorithmic trading strategy
+- Test the strategy’s returns- Work through hands-on exercises to sharpen your skills
 
 ---
 
@@ -86,7 +84,7 @@ Convert large values to billions and export to Excel:
 
 ```python
 df[["Total Cash", "Total Debt", "1Q2020 Revenue"]] = (
-    df[["Total Cash", "Total Debt", "1Q2020 Revenue"]] / 10**9
+    df[["Total Cash", "Total Debt", "1Q2020 Revenue"]] / 109
 )
 df.to_excel("example.xlsx")
 df.head(10)
@@ -127,7 +125,7 @@ At this point, you have a time series `DataFrame` indexed by date, ready for ana
 
 ## Part 3: Bollinger Bands
 
-**Bollinger Bands** are a simple yet powerful technical analysis tool. They consist of:
+Bollinger Bands are a simple yet powerful technical analysis tool. They consist of:
 
 - A moving average (typically 20 days)
 - An upper band: moving average + *k* standard deviations
@@ -180,8 +178,8 @@ bb_plot(df, ticker)
 
 Let’s simulate returns for a straightforward Bollinger Bands strategy:
 
-- **Buy** when the price crosses *below* the lower band  
-- **Sell/short** when the price crosses *above* the upper band
+- Buy when the price crosses *below* the lower band  
+- Sell/short when the price crosses *above* the upper band
 
 ```python
 import numpy as np
@@ -219,7 +217,7 @@ df = bb_strategy(df)
 df["Strategy Return"].cumsum().plot(title="Cumulative Strategy Returns")
 ```
 
-Spoiler: the returns are not great. That’s an important lesson—classical indicators are useful for **exploration and education**, but not always profitable as-is. Real-world strategies require risk management, transaction costs, and more sophisticated modeling.
+Spoiler: the returns are not great. That’s an important lesson—classical indicators are useful for exploration and education, but not always profitable as-is. Real-world strategies require risk management, transaction costs, and more sophisticated modeling.
 
 ---
 
@@ -227,13 +225,7 @@ Spoiler: the returns are not great. That’s an important lesson—classical ind
 
 Try these questions and tasks to deepen your understanding:
 
-1. **What was the “Open” price of RDS-A on February 18, 2020?**  
-2. **What was the highest single-day trading volume for RDS-A? On what date did it occur?**  
-3. **What was RDS-A’s largest one-day gain, both in dollars and percentage terms?**  
-4. **Plot RDS-A’s adjusted close price over time.**  
-5. **Plot the average monthly adjusted close price since January 2019.**  
-6. **Normalize the monthly chart so the stock starts at 1 in January 2019.**
-
+1. What was the “Open” price of RDS-A on February 18, 2020?2. What was the highest single-day trading volume for RDS-A? On what date did it occur?3. What was RDS-A’s largest one-day gain, both in dollars and percentage terms?4. Plot RDS-A’s adjusted close price over time.5. Plot the average monthly adjusted close price since January 2019.6. Normalize the monthly chart so the stock starts at 1 in January 2019.
 These exercises will give you practice with filtering, grouping, resampling, and plotting time series in Pandas.
 
 ---
@@ -242,10 +234,9 @@ These exercises will give you practice with filtering, grouping, resampling, and
 
 Think about scenarios where using APIs is clearly better than downloading CSVs or Excel files:
 
-- **When you need real-time or streaming data**
-- **When datasets are too large** to comfortably store or refresh manually
-- **When you want automated, reproducible pipelines** that always fetch the latest values
-- **When you need consistent formatting and schemas** instead of manually cleaned data each time
+- When you need real-time or streaming data- When datasets are too large to comfortably store or refresh manually
+- When you want automated, reproducible pipelines that always fetch the latest values
+- When you need consistent formatting and schemas instead of manually cleaned data each time
 
 Once you know how to call APIs and shape the responses into Pandas `DataFrame`s, a lot of tedious manual work disappears.
 
