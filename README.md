@@ -11,14 +11,7 @@ First I need to read the markdown file you referenced. Here’s a cleaned-up, st
 
 Where does our data come from? For analysts and data scientists, the answer is often: *from the web.*
 
-## About
 
-Place the code for this article in this repository.
-The original article export is saved as `article.md`.
-
-## Files
-
-Add your `.ipynb`, `.py`, `.yaml`, `.js`, `.ts`, or other project files here.
 
 ## Disclaimer
 
