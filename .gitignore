@@ -7,3 +7,6 @@ dist/
 .pytest_cache/
 outputs/
 .DS_Store
+
+# Downloaded price data (Yahoo Finance terms do not allow redistribution)
+data/*.csv

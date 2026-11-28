@@ -1,156 +1,190 @@
-"""Bollinger-band strategies for the corrected Medium companion.
-
-Default (`trend_long`): long-only mean reversion with a 200-day trend gate,
-cash when flat, next-day execution. That is the honest "fixed" rule set.
-
-Also reproduces the published article rules (`article` / `article_peek`) so
-readers can see the same-day look-ahead bug and the unfiltered long/short book.
-"""
+"""Bollinger bands, band-cross signals, positions, and backtest returns."""
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Literal
 
 import numpy as np
 import pandas as pd
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_DATA = REPO_ROOT / "data" / "shel_2019_2022.csv"
+from bb_trading.config import (
+    BUY_SIGNAL_COL,
+    EXIT_SIGNAL_COL,
+    FLAT,
+    LONG,
+    LOWER_BAND_COL,
+    MARKET_RETURN_COL,
+    MID_BAND_COL,
+    POSITION_COL,
+    SHORT,
+    STRATEGY_RETURN_COL,
+    TREND_MA_COL,
+    UPPER_BAND_COL,
+    BandConfig,
+)
 
-Mode = Literal["trend_long", "long_only", "article", "article_peek"]
+Mode = Literal["article_peek", "article", "long_only", "trend_long"]
+
+DEFAULT_CONFIG = BandConfig()
 
 
-def load_prices(path: Path | str = DEFAULT_DATA) -> pd.DataFrame:
-    """Load daily adjusted close series (Yahoo SHEL history covering RDS-A)."""
-    df = pd.read_csv(path, parse_dates=["date"]).set_index("date").sort_index()
-    required = {"adjClose", "open", "close", "volume"}
-    missing = required - set(df.columns)
-    if missing:
-        raise ValueError(f"Missing columns: {sorted(missing)}")
-    return df
+def bollinger_bands(df: pd.DataFrame, config: BandConfig = DEFAULT_CONFIG) -> pd.DataFrame:
+    """Add the middle band, lower/upper bands, and the trend moving average.
 
+    Args:
+        df: Daily prices indexed by date.
+        config: Band settings; ``config.price_column`` is the series banded.
 
-def bollinger_bands(
-    df: pd.DataFrame,
-    target_col: str = "adjClose",
-    *,
-    window: int = 20,
-    n_std: float = 2.0,
-    trend_window: int = 200,
-) -> pd.DataFrame:
+    Returns:
+        A copy of ``df`` with the article's band and 200-day MA columns.
+    """
     out = df.copy()
-    roll = out[target_col].rolling(window)
-    out["20 Day MA"] = roll.mean()
-    std = roll.std()  # pandas default ddof=1
-    out["20 Day MA_lower bound"] = out["20 Day MA"] - std * n_std
-    out["20 Day MA_upper bound"] = out["20 Day MA"] + std * n_std
-    out["200 Day MA"] = out[target_col].rolling(trend_window).mean()
+    price = out[config.price_column]
+    roll = price.rolling(config.band_window_days)
+    std = roll.std()  # sample standard deviation (ddof=1), as in the article
+    out[MID_BAND_COL] = roll.mean()
+    out[LOWER_BAND_COL] = out[MID_BAND_COL] - std * config.band_width_std
+    out[UPPER_BAND_COL] = out[MID_BAND_COL] + std * config.band_width_std
+    out[TREND_MA_COL] = price.rolling(config.trend_window_days).mean()
     return out
 
 
-def _cross_above(series: pd.Series, band: pd.Series, row: int) -> bool:
-    if pd.isna(band.iloc[row]) or pd.isna(band.iloc[row - 1]):
-        return False
-    return bool(series.iloc[row] > band.iloc[row] and series.iloc[row - 1] < band.iloc[row - 1])
+def find_cross_below(price: pd.Series, band: pd.Series) -> pd.Series:
+    """Flag days where price closes below the band after closing above it the day before.
 
+    Args:
+        price: Daily price series.
+        band: Band series on the same index.
 
-def _cross_below(series: pd.Series, band: pd.Series, row: int) -> bool:
-    if pd.isna(band.iloc[row]) or pd.isna(band.iloc[row - 1]):
-        return False
-    return bool(series.iloc[row] < band.iloc[row] and series.iloc[row - 1] > band.iloc[row - 1])
-
-
-def _assign_positions(df: pd.DataFrame, mode: Mode) -> tuple[pd.DataFrame, int, int]:
-    out = df.copy()
-    out["Position"] = np.nan
-    buys = exits = 0
-    close = out["adjClose"]
-    upper = out["20 Day MA_upper bound"]
-    lower = out["20 Day MA_lower bound"]
-    trend = out["200 Day MA"]
-
-    for row in range(1, len(out)):
-        idx = out.index[row]
-        if mode in ("article", "article_peek"):
-            if _cross_above(close, upper, row):
-                out.loc[idx, "Position"] = -1
-                exits += 1
-            if _cross_below(close, lower, row):
-                out.loc[idx, "Position"] = 1
-                buys += 1
-        elif mode == "long_only":
-            if _cross_below(close, lower, row):
-                out.loc[idx, "Position"] = 1
-                buys += 1
-            if _cross_above(close, upper, row):
-                out.loc[idx, "Position"] = 0
-                exits += 1
-        elif mode == "trend_long":
-            if pd.isna(trend.iloc[row]):
-                continue
-            if _cross_below(close, lower, row) and close.iloc[row] > trend.iloc[row]:
-                out.loc[idx, "Position"] = 1
-                buys += 1
-            if _cross_above(close, upper, row):
-                out.loc[idx, "Position"] = 0
-                exits += 1
-            if close.iloc[row] < trend.iloc[row]:
-                out.loc[idx, "Position"] = 0
-        else:
-            raise ValueError(f"Unknown mode: {mode}")
-
-    out["Position"] = out["Position"].ffill()
-    return out, buys, exits
-
-
-def bb_strategy(df: pd.DataFrame, mode: Mode = "trend_long") -> pd.DataFrame:
-    """Apply a Bollinger rule set and attach market / strategy log returns.
-
-    Modes
-    -----
-    trend_long
-        Default fix: buy lower-band cross only if price > 200-day MA; exit to
-        cash (0) on upper-band cross or when price falls below the 200-day MA;
-        next-day execution.
-    long_only
-        Buy lower cross, cash on upper cross; no trend filter; next-day.
-    article
-        Published long/short rules with next-day execution (tradeable).
-    article_peek
-        Published long/short rules with same-day peek (the look-ahead bug).
+    Returns:
+        Boolean series; False wherever either day's band is missing.
     """
-    if "20 Day MA" not in df.columns or "200 Day MA" not in df.columns:
-        df = bollinger_bands(df)
-    out, _, _ = _assign_positions(df, mode)
-    out["Market Return"] = np.log(out["adjClose"] / out["adjClose"].shift(1))
-    peek = mode == "article_peek"
-    pos = out["Position"] if peek else out["Position"].shift(1)
-    out["Strategy Return"] = out["Market Return"] * pos
+    return (price < band) & (price.shift(1) > band.shift(1))
+
+
+def find_cross_above(price: pd.Series, band: pd.Series) -> pd.Series:
+    """Flag days where price closes above the band after closing below it the day before.
+
+    Args:
+        price: Daily price series.
+        band: Band series on the same index.
+
+    Returns:
+        Boolean series; False wherever either day's band is missing.
+    """
+    return (price > band) & (price.shift(1) < band.shift(1))
+
+
+def assign_positions(
+    bands: pd.DataFrame, mode: Mode, config: BandConfig = DEFAULT_CONFIG
+) -> pd.DataFrame:
+    """Turn band crosses into buy/exit signals and a forward-filled position.
+
+    Rules (later rules override earlier ones on the same day):
+
+    * ``article`` / ``article_peek``: upper cross goes short, lower cross goes long.
+    * ``long_only``: lower cross goes long, upper cross goes to cash.
+    * ``trend_long``: lower cross goes long only above the trend MA; upper
+      cross goes to cash; any close below the trend MA forces cash; no
+      signals before the trend MA exists.
+
+    Args:
+        bands: Output of :func:`bollinger_bands`.
+        mode: Rule set name.
+        config: Band settings; ``config.price_column`` is the traded price.
+
+    Returns:
+        A copy of ``bands`` with buy/exit signal flags and the position column.
+
+    Raises:
+        ValueError: If ``mode`` is not a known rule set.
+    """
+    out = bands.copy()
+    price = out[config.price_column]
+    lower_cross = find_cross_below(price, out[LOWER_BAND_COL])
+    upper_cross = find_cross_above(price, out[UPPER_BAND_COL])
+    position = pd.Series(np.nan, index=out.index)
+
+    if mode in ("article", "article_peek"):
+        buys, exits = lower_cross, upper_cross
+        position[exits] = SHORT
+        position[buys] = LONG
+    elif mode == "long_only":
+        buys, exits = lower_cross, upper_cross
+        position[buys] = LONG
+        position[exits] = FLAT
+    elif mode == "trend_long":
+        trend = out[TREND_MA_COL]
+        has_trend = trend.notna()
+        buys = lower_cross & (price > trend) & has_trend
+        exits = upper_cross & has_trend
+        position[buys] = LONG
+        position[exits] = FLAT
+        position[price < trend] = FLAT
+    else:
+        raise ValueError(f"Unknown mode: {mode!r}")
+
+    out[BUY_SIGNAL_COL] = buys
+    out[EXIT_SIGNAL_COL] = exits
+    out[POSITION_COL] = position.ffill()
+    return out
+
+
+def bb_strategy(
+    df: pd.DataFrame, mode: Mode = "trend_long", config: BandConfig = DEFAULT_CONFIG
+) -> pd.DataFrame:
+    """Apply a Bollinger rule set and attach market and strategy log returns.
+
+    Args:
+        df: Daily prices, with or without band columns already added.
+        mode: Rule set name; ``article_peek`` multiplies each day's return by
+            the position set at that same close, the others lag it by
+            ``config.execution_lag_days``.
+        config: Band and execution settings.
+
+    Returns:
+        Frame with positions, ``Market Return`` and ``Strategy Return``;
+        ``attrs["mode"]`` records the rule set.
+    """
+    bands = df if MID_BAND_COL in df.columns else bollinger_bands(df, config)
+    out = assign_positions(bands, mode, config)
+    price = out[config.price_column]
+    out[MARKET_RETURN_COL] = np.log(price / price.shift(1))
+    lag_days = 0 if mode == "article_peek" else config.execution_lag_days
+    out[STRATEGY_RETURN_COL] = out[MARKET_RETURN_COL] * out[POSITION_COL].shift(lag_days)
     out.attrs["mode"] = mode
     return out
 
 
-def summarize_returns(df: pd.DataFrame) -> dict[str, float | int | str]:
-    """Cumulative simple returns from first non-null position onward."""
-    first = df["Position"].first_valid_index()
+def summarize_returns(
+    backtest: pd.DataFrame, config: BandConfig = DEFAULT_CONFIG
+) -> dict[str, float | int | str]:
+    """Summarize a backtest from its first position onward.
+
+    Args:
+        backtest: Output of :func:`bb_strategy`.
+        config: Settings; ``config.price_column`` is used for buy and hold.
+
+    Returns:
+        Simple cumulative strategy and buy-and-hold returns (fractions), signal
+        counts, days with a non-zero position, and the first position date.
+
+    Raises:
+        ValueError: If the rule set never took a position.
+    """
+    first = backtest[POSITION_COL].first_valid_index()
     if first is None:
         raise ValueError("No positions set")
-    slice_ = df.loc[first:]
-    buy_hold = float(
-        np.exp(np.log(slice_["adjClose"].iloc[-1] / slice_["adjClose"].iloc[0])) - 1
-    )
-    strat = float(np.exp(slice_["Strategy Return"].fillna(0).sum()) - 1)
-    mode = df.attrs.get("mode", "trend_long")
-    _, buys, exits = _assign_positions(df, mode)  # type: ignore[arg-type]
-    days_in = int((slice_["Position"].shift(1).fillna(0) != 0).sum())
+    window = backtest.loc[first:]
+    price = window[config.price_column]
+    held = window[POSITION_COL].shift(config.execution_lag_days).fillna(FLAT)
     return {
-        "mode": str(mode),
-        "buy_hold_return": buy_hold,
-        "strategy_return": strat,
-        "buy_signals": buys,
-        "exit_or_short_signals": exits,
-        "days_in_market": days_in,
-        "n_days": int(len(df)),
+        "mode": str(backtest.attrs.get("mode", "")),
+        "buy_hold_return": float(price.iloc[-1] / price.iloc[0] - 1),
+        "strategy_return": float(np.exp(window[STRATEGY_RETURN_COL].fillna(0).sum()) - 1),
+        "buy_signals": int(backtest[BUY_SIGNAL_COL].sum()),
+        "exit_or_short_signals": int(backtest[EXIT_SIGNAL_COL].sum()),
+        "days_in_market": int((held != FLAT).sum()),
+        "n_days": len(backtest),
         "first_position": str(pd.Timestamp(first).date()),
     }
