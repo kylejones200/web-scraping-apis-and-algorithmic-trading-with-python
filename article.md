@@ -25,6 +25,7 @@ Financial Modeling Prep is a common teaching API for quotes, statements, and pro
 ```python
 import requests
 import pandas as pd
+import numpy as np
 
 base = "https://financialmodelingprep.com/api/v3/"
 key = "your_api_key_here"
