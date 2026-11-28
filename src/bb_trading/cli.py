@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import functools
+import logging
 import os
 import sys
 from pathlib import Path
@@ -28,6 +29,8 @@ from bb_trading.exercises import (
 )
 from bb_trading.plotting import plot_backtest
 from bb_trading.strategy import bb_strategy, bollinger_bands, summarize_returns
+
+logger = logging.getLogger(__name__)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -86,7 +89,7 @@ def format_summary(label: str, summary: dict) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Run the backtests, print the article's numbers, and write the figure.
+    """Run the backtests, log the article's numbers, and write the figure.
 
     Args:
         argv: Arguments (defaults to ``sys.argv[1:]``).
@@ -94,6 +97,7 @@ def main(argv: list[str] | None = None) -> int:
     Returns:
         Process exit code.
     """
+    logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stdout)
     args = build_parser().parse_args(argv)
     config = BandConfig(
         band_window_days=args.band_window_days,
@@ -104,25 +108,29 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "fetch":
         path, matches = fetch_prices(args.data)
         status = "matches" if matches else "differs from"
-        print(f"wrote {path}; SHA-256 {status} the recorded version")
+        logger.info("wrote %s; SHA-256 %s the recorded version", path, status)
         return 0
     prices = load_prices(args.data)
     bands = bollinger_bands(prices, config)
     modes = MODES if args.mode == "all" else (args.mode,)
 
     gain = find_largest_one_day_gain(prices)
-    print(f"days={len(prices)}  {prices.index[0].date()} -> {prices.index[-1].date()}")
-    print(f"open on {EXERCISE_OPEN_DATE}: ${get_open_on(prices, EXERCISE_OPEN_DATE):.2f}")
-    print(f"highest volume day: {find_highest_volume_day(prices).date()}")
-    print(
-        f"largest one-day gain: ${gain['dollar_gain']:.2f} on {gain['dollar_date'].date()}, "
-        f"{gain['percent_gain']:.1f}% on {gain['percent_date'].date()}"
+    logger.info("days=%d  %s -> %s", len(prices), prices.index[0].date(), prices.index[-1].date())
+    logger.info("open on %s: $%.2f", EXERCISE_OPEN_DATE, get_open_on(prices, EXERCISE_OPEN_DATE))
+    logger.info("highest volume day: %s", find_highest_volume_day(prices).date())
+    logger.info(
+        "largest one-day gain: $%.2f on %s, %.1f%% on %s",
+        gain["dollar_gain"],
+        gain["dollar_date"].date(),
+        gain["percent_gain"],
+        gain["percent_date"].date(),
     )
     for mode in modes:
-        print(
+        logger.info(
+            "%s",
             format_summary(
                 MODE_LABELS[mode], summarize_returns(bb_strategy(bands, mode, config), config)
-            )
+            ),
         )
 
     if not args.no_figure:
@@ -132,16 +140,18 @@ def main(argv: list[str] | None = None) -> int:
             config,
             args.figure,
         )
-        print(f"figure: {path}")
+        logger.info("figure: %s", path)
 
     if args.quotes is not None:
         api_key = os.environ.get(FMP_API_KEY_ENV)
         if not api_key:
-            print(f"${FMP_API_KEY_ENV} is not set; skipping quotes", file=sys.stderr)
+            logger.warning("$%s is not set; skipping quotes", FMP_API_KEY_ENV)
             return 1
         api = ApiConfig()
         quote = functools.partial(get_quote, api_key=api_key, config=api)
-        print(f"quotes: {write_quotes_to_excel(fetch_quotes(api.tickers, quote), args.quotes)}")
+        logger.info(
+            "quotes: %s", write_quotes_to_excel(fetch_quotes(api.tickers, quote), args.quotes)
+        )
     return 0
 
 
