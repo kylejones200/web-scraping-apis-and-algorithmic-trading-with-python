@@ -28,6 +28,9 @@ bb-trading = "bb_trading.cli:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+bb_trading = ["article.mplstyle"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 

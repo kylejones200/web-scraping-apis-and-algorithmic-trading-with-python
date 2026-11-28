@@ -1,4 +1,4 @@
-"""Figure of the bands, signals, and cumulative returns (Kyle plot style)."""
+"""Figure of the bands, signals, and cumulative returns (shared article style)."""
 
 from __future__ import annotations
 
@@ -20,9 +20,8 @@ from bb_trading.config import (
     BandConfig,
 )
 
-FIGURE_SIZE_INCHES = (10.0, 7.0)
-FIGURE_DPI = 200
-SPINE_OFFSET_POINTS = 6
+STYLE_PATH = Path(__file__).with_name("article.mplstyle")
+FIGURE_SIZE_INCHES = (10.0, 7.0)  # two stacked panels need more height than the style default
 REFERENCE_GRAY = "0.6"
 BAND_GRAY = "0.85"
 MARKER_SIZE_POINTS = 18
@@ -30,18 +29,6 @@ PRICE_LINE_WIDTH_POINTS = 0.8
 REFERENCE_LINE_WIDTH_POINTS = 0.8
 ARTICLE_LINE_WIDTH_POINTS = 1.0
 TREND_LINE_WIDTH_POINTS = 1.6
-
-
-def style_axes(ax: plt.Axes) -> None:
-    """Apply Kyle's axis style: no top/right spines, left/bottom offset outward.
-
-    Args:
-        ax: Axes to style in place.
-    """
-    ax.spines["top"].set_visible(False)
-    ax.spines["right"].set_visible(False)
-    for side in ("left", "bottom"):
-        ax.spines[side].set_position(("outward", SPINE_OFFSET_POINTS))
 
 
 def plot_backtest(
@@ -61,7 +48,7 @@ def plot_backtest(
     Returns:
         The path written.
     """
-    plt.rcParams["font.family"] = "serif"
+    plt.style.use(STYLE_PATH)
     price_column = config.price_column
     fig, (top, bottom) = plt.subplots(2, 1, figsize=FIGURE_SIZE_INCHES, sharex=True)
 
@@ -100,7 +87,7 @@ def plot_backtest(
         label="article short",
     )
     top.set_ylabel("USD")
-    top.legend(frameon=False, loc="lower left")
+    top.legend(loc="lower left")
 
     start = article[STRATEGY_RETURN_COL].first_valid_index()
     hold = article.loc[start:, MARKET_RETURN_COL].fillna(0).cumsum()
@@ -119,18 +106,17 @@ def plot_backtest(
         dates,
         trend_cum.where(trend_long[POSITION_COL].notna(), np.nan),
         color="black",
+        linestyle="-",
         linewidth=TREND_LINE_WIDTH_POINTS,
         label="trend-filtered long-only",
     )
     bottom.set_ylabel("cumulative log return")
-    bottom.legend(frameon=False, loc="lower left")
+    bottom.legend(loc="lower left")
 
-    for ax in (top, bottom):
-        style_axes(ax)
     fig.tight_layout()
 
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(path, dpi=FIGURE_DPI)
+    fig.savefig(path)
     plt.close(fig)
     return path
