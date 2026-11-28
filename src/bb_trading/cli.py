@@ -17,7 +17,9 @@ from bb_trading.config import (
     FMP_API_KEY_ENV,
     MODE_LABELS,
     MODES,
+    OUTPUT_LOG,
     PERCENT_PER_UNIT,
+    REPO_ROOT,
     ApiConfig,
     BandConfig,
 )
@@ -29,6 +31,8 @@ from bb_trading.exercises import (
 )
 from bb_trading.plotting import plot_backtest
 from bb_trading.strategy import bb_strategy, bollinger_bands, summarize_returns
+
+LOG_FORMAT = "%(message)s"  # bare report lines, no timestamps, so output.log is reproducible
 
 logger = logging.getLogger(__name__)
 
@@ -67,6 +71,12 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help=f"also fetch the Part 1 basket to this .xlsx (needs ${FMP_API_KEY_ENV}, network)",
     )
+    parser.add_argument(
+        "--output-log",
+        type=Path,
+        default=OUTPUT_LOG,
+        help=f"file that receives a copy of every reported line (default: {OUTPUT_LOG.name})",
+    )
     return parser
 
 
@@ -88,6 +98,45 @@ def format_summary(label: str, summary: dict) -> str:
     )
 
 
+def configure_logging(output_log: Path) -> logging.FileHandler:
+    """Send report lines to stdout and to ``output_log`` (rewritten each run).
+
+    Library warnings use the ``warnings`` module and go to stderr, so they stay
+    out of the file.
+
+    Args:
+        output_log: File that receives a copy of every reported line.
+
+    Returns:
+        The file handler, for the caller to remove and close when the run ends.
+    """
+    output_log.parent.mkdir(parents=True, exist_ok=True)
+    file_handler = logging.FileHandler(output_log, mode="w", encoding="utf-8")
+    file_handler.setFormatter(logging.Formatter(LOG_FORMAT))
+    logging.basicConfig(
+        level=logging.INFO,
+        format=LOG_FORMAT,
+        handlers=[logging.StreamHandler(sys.stdout), file_handler],
+    )
+    root = logging.getLogger()
+    if file_handler not in root.handlers:  # basicConfig is a no-op once root has handlers
+        root.addHandler(file_handler)
+    return file_handler
+
+
+def display_path(path: Path) -> Path:
+    """Show a path relative to the repository root when it lies inside it.
+
+    Args:
+        path: Path to report.
+
+    Returns:
+        ``path`` relative to ``REPO_ROOT``, or unchanged when outside it.
+    """
+    resolved = path.resolve()
+    return resolved.relative_to(REPO_ROOT) if resolved.is_relative_to(REPO_ROOT) else path
+
+
 def main(argv: list[str] | None = None) -> int:
     """Run the backtests, log the article's numbers, and write the figure.
 
@@ -97,8 +146,24 @@ def main(argv: list[str] | None = None) -> int:
     Returns:
         Process exit code.
     """
-    logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stdout)
     args = build_parser().parse_args(argv)
+    file_handler = configure_logging(args.output_log)
+    try:
+        return run(args)
+    finally:
+        logging.getLogger().removeHandler(file_handler)
+        file_handler.close()
+
+
+def run(args: argparse.Namespace) -> int:
+    """Run the chosen command with parsed arguments.
+
+    Args:
+        args: Output of :func:`build_parser`'s ``parse_args``.
+
+    Returns:
+        Process exit code.
+    """
     config = BandConfig(
         band_window_days=args.band_window_days,
         band_width_std=args.band_width_std,
@@ -108,7 +173,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "fetch":
         path, matches = fetch_prices(args.data)
         status = "matches" if matches else "differs from"
-        logger.info("wrote %s; SHA-256 %s the recorded version", path, status)
+        logger.info("wrote %s; SHA-256 %s the recorded version", display_path(path), status)
         return 0
     prices = load_prices(args.data)
     bands = bollinger_bands(prices, config)
@@ -140,7 +205,7 @@ def main(argv: list[str] | None = None) -> int:
             config,
             args.figure,
         )
-        logger.info("figure: %s", path)
+        logger.info("figure: %s", display_path(path))
 
     if args.quotes is not None:
         api_key = os.environ.get(FMP_API_KEY_ENV)

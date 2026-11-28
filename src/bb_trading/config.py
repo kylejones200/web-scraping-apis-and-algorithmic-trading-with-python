@@ -14,6 +14,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_DATA_PATH = REPO_ROOT / "data" / "shel_2019_2022.csv"
 DEFAULT_FIGURE_PATH = REPO_ROOT / "figures" / "bollinger_backtest.png"
+OUTPUT_LOG = REPO_ROOT / "output.log"  # copy of every reported line, rewritten each run
 
 # Columns of the downloaded Yahoo Finance CSV (prices in USD, volume in shares).
 DATE_COL = "date"

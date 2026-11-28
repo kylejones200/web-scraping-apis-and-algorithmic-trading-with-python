@@ -39,6 +39,8 @@ Options: `--mode {article_peek,article,long_only,trend_long,all}`, `--band-windo
 The article rules give 23 lower-band buys and 21 upper-band shorts from 2019-02-01; the trend gate
 keeps 4 of the buys. Exercise 1: the open on 2020-02-18 is $50.02.
 
+The full log of `uv run bb-trading` is in [`output.log`](output.log) (`--output-log` writes it elsewhere).
+
 ## Article section to code
 
 | Article section | Code |

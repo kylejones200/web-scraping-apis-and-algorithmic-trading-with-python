@@ -1,0 +1,9 @@
+days=777  2019-01-02 -> 2022-01-31
+open on 2020-02-18: $50.02
+highest volume day: 2020-03-23
+largest one-day gain: $5.28 on 2020-03-24, 19.7% on 2020-03-24
+article L/S (same-day position)    strat  -76.8%  hold   -5.0%  buys=23  exits/shorts=21  from 2019-02-01
+article L/S (next day)             strat  -29.5%  hold   -5.0%  buys=23  exits/shorts=21  from 2019-02-01
+long-only, exit upper              strat  -18.1%  hold   -5.0%  buys=23  exits/shorts=21  from 2019-02-01
+trend-filtered long-only           strat  +22.1%  hold   -0.7%  buys=4  exits/shorts=14  from 2019-10-16
+figure: figures/bollinger_backtest.png
