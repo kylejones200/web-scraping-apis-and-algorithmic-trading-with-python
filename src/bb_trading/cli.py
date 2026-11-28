@@ -20,7 +20,7 @@ from bb_trading.config import (
     ApiConfig,
     BandConfig,
 )
-from bb_trading.data import load_prices
+from bb_trading.data import fetch_prices, load_prices
 from bb_trading.exercises import (
     find_highest_volume_day,
     find_largest_one_day_gain,
@@ -39,9 +39,18 @@ def build_parser() -> argparse.ArgumentParser:
     defaults = BandConfig()
     parser = argparse.ArgumentParser(
         prog="bb-trading",
-        description="Bollinger-band backtests on the bundled SHEL / RDS-A prices.",
+        description="Bollinger-band backtests on SHEL / RDS-A daily prices from Yahoo Finance.",
     )
-    parser.add_argument("--data", type=Path, default=DEFAULT_DATA_PATH, help="price CSV")
+    parser.add_argument(
+        "command",
+        nargs="?",
+        choices=("run", "fetch"),
+        default="run",
+        help="run: backtest and figure (default); fetch: download prices from Yahoo Finance",
+    )
+    parser.add_argument(
+        "--data", type=Path, default=DEFAULT_DATA_PATH, help="price CSV (downloaded if missing)"
+    )
     parser.add_argument("--mode", choices=[*MODES, "all"], default="all", help="rule set")
     parser.add_argument("--band-window-days", type=int, default=defaults.band_window_days)
     parser.add_argument("--band-width-std", type=float, default=defaults.band_width_std)
@@ -92,6 +101,11 @@ def main(argv: list[str] | None = None) -> int:
         trend_window_days=args.trend_window_days,
         execution_lag_days=args.execution_lag_days,
     )
+    if args.command == "fetch":
+        path, matches = fetch_prices(args.data)
+        status = "matches" if matches else "differs from"
+        print(f"wrote {path}; SHA-256 {status} the recorded version")
+        return 0
     prices = load_prices(args.data)
     bands = bollinger_bands(prices, config)
     modes = MODES if args.mode == "all" else (args.mode,)

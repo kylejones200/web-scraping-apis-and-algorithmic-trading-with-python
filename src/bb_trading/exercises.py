@@ -1,4 +1,4 @@
-"""Answers to the article's exercises on the bundled price file."""
+"""Answers to the article's exercises on the SHEL price file."""
 
 from __future__ import annotations
 
