@@ -25,6 +25,19 @@ Options: `--mode {article_peek,article,long_only,trend_long,all}`, `--band-windo
 `--no-figure`. `--quotes example.xlsx` also fetches the Part 1 ticker basket (needs network and
 `FMP_API_KEY` in the environment).
 
+### Run the article's code as published
+
+The post's Part 2 listing reads `data/shel_2019_2022.csv`. Yahoo Finance terms do not allow
+redistributing the prices, so the file is not committed; `bb-trading fetch` downloads it to
+exactly that path (git-ignored) and checks its SHA-256 against the file the article used:
+
+```bash
+uv run bb-trading fetch
+```
+
+Then paste the post's listings into `uv run python` from the repo root; the line
+`df = pd.read_csv("data/shel_2019_2022.csv", parse_dates=["date"])` reads that file.
+
 ## Results
 
 777 trading days, 2019-01-02 to 2022-01-31, adjusted close, no transaction costs:
